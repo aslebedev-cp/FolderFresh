@@ -48,27 +48,46 @@ public partial class App : Application
     {
         this.InitializeComponent();
         this.UnhandledException += OnUnhandledException;
+
+        // Some crashes never reach the handler above, so also record errors as they are thrown
+        AppDomain.CurrentDomain.FirstChanceException += (_, e) => WriteCrashLog("Thrown", e.Exception);
+    }
+
+    [ThreadStatic]
+    private static bool _isLogging;
+
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        // The exception is left unhandled, so the app does not continue in an unknown state
+        WriteCrashLog($"Unhandled: {e.Message}", e.Exception);
     }
 
     /// <summary>
-    /// Writes unexpected errors to a log file so crashes can be diagnosed.
-    /// The exception is left unhandled, so the app does not continue in an unknown state.
+    /// Appends an error to crash.log, next to the app's other data in %AppData%\FolderFresh.
     /// </summary>
-    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    private static void WriteCrashLog(string kind, Exception? exception)
     {
+        // An error raised while logging must not be logged again
+        if (_isLogging) return;
+        _isLogging = true;
+
         try
         {
             var folder = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "FolderFresh");
             System.IO.Directory.CreateDirectory(folder);
             System.IO.File.AppendAllText(
                 System.IO.Path.Combine(folder, "crash.log"),
-                $"[{DateTime.Now:O}] {e.Message}{Environment.NewLine}{e.Exception}{Environment.NewLine}{Environment.NewLine}");
+                $"[{DateTime.Now:O}] {kind}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
         }
         catch
         {
             // Logging must never cause a second failure
+        }
+        finally
+        {
+            _isLogging = false;
         }
     }
 
