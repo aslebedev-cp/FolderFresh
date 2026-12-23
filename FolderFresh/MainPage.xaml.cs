@@ -24,6 +24,7 @@ public sealed partial class MainPage : Page
     private StorageFolder? _rootFolder; // The originally selected folder (for ".." navigation)
     private OrganizePreview? _organizePreview;
     private Dictionary<string, OrganizedFolder>? _organizedPreview; // Legacy, kept for compatibility
+    private readonly SemaphoreSlim _previewLock = new(1, 1); // Preview builds share the two fields above
     private string? _lastOrganizedPath;
     private Stack<StorageFolder> _navigationHistory = new();
     private readonly CategoryService _categoryService;
@@ -950,6 +951,19 @@ public sealed partial class MainPage : Page
     }
 
     private async Task GeneratePreviewAsync()
+    {
+        await _previewLock.WaitAsync();
+        try
+        {
+            await BuildPreviewAsync();
+        }
+        finally
+        {
+            _previewLock.Release();
+        }
+    }
+
+    private async Task BuildPreviewAsync()
     {
         if (_selectedFolder == null) return;
 
