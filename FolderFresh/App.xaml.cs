@@ -47,6 +47,29 @@ public partial class App : Application
     public App()
     {
         this.InitializeComponent();
+        this.UnhandledException += OnUnhandledException;
+    }
+
+    /// <summary>
+    /// Writes unexpected errors to a log file so crashes can be diagnosed.
+    /// The exception is left unhandled, so the app does not continue in an unknown state.
+    /// </summary>
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        try
+        {
+            var folder = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "FolderFresh");
+            System.IO.Directory.CreateDirectory(folder);
+            System.IO.File.AppendAllText(
+                System.IO.Path.Combine(folder, "crash.log"),
+                $"[{DateTime.Now:O}] {e.Message}{Environment.NewLine}{e.Exception}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch
+        {
+            // Logging must never cause a second failure
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)

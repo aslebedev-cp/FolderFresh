@@ -922,6 +922,19 @@ public sealed partial class WatchedFoldersContent : UserControl
                 }
             }
         }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Preview failed: {ex}");
+            try
+            {
+                await ShowErrorDialogAsync("Preview Failed", ex.Message);
+            }
+            catch (Exception dialogError)
+            {
+                // Another dialog may already be open
+                System.Diagnostics.Debug.WriteLine($"Could not show preview error: {dialogError}");
+            }
+        }
         finally
         {
             button.Content = originalContent;
